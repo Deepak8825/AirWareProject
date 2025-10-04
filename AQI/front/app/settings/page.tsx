@@ -1,269 +1,249 @@
-"use client";
-import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Sun, PaintBucket, RefreshCw } from 'lucide-react';
+"use client"
 
-type Settings = {
-  name: string;
-  email: string;
-  language: string;
-  units: 'metric' | 'imperial';
-  notifications: boolean;
-  accent: string;
-  shareAnon: boolean;
-};
+import { useState } from "react"
+import Link from "next/link"
+import { ArrowLeft, Bell, Globe, Moon, Sun, Shield, Info, Check } from "lucide-react"
+import { useLanguage, Language, getLanguageDisplayName } from "@/contexts/LanguageContext"
+import { useTheme } from "@/contexts/ThemeContext"
 
-const DEFAULT: Settings = {
-  name: '',
-  email: '',
-  language: 'en',
-  units: 'metric',
-  notifications: true,
-  accent: '#06b6d4', // cyan
-  shareAnon: true,
-};
+export default function Settings() {
+  const { language, setLanguage, t } = useLanguage()
+  const { theme, setTheme } = useTheme()
+  const [notifications, setNotifications] = useState(true)
+  const [aqiAlerts, setAqiAlerts] = useState(true)
+  const [dailyReports, setDailyReports] = useState(false)
+  const [locationSharing, setLocationSharing] = useState(true)
+  const [dataCollection, setDataCollection] = useState(false)
 
-const COLORS = ['#06b6d4', '#0ea5a4', '#ef4444', '#f97316', '#7c3aed', '#16a34a'];
+  const languages: { code: Language; name: string; nativeName: string }[] = [
+    { code: 'en', name: 'English', nativeName: 'English' },
+    { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
+    { code: 'hi', name: 'Hindi', nativeName: 'हिंदी' },
+  ]
 
-export default function SettingsPage() {
-  const [settings, setSettings] = useState<Settings>(DEFAULT);
-  const [saved, setSaved] = useState(false);
-  const router = useRouter();
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('airaware_settings');
-      if (raw) setSettings(JSON.parse(raw));
-    } catch (e) {
-      // ignore
-    }
-  }, []);
-
-  const update = (patch: Partial<Settings>) => setSettings(prev => ({ ...prev, ...patch }));
-
-  const handleSave = () => {
-    localStorage.setItem('airaware_settings', JSON.stringify(settings));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
-  };
-
-  const handleReset = () => {
-    setSettings(DEFAULT);
-    localStorage.removeItem('airaware_settings');
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1200);
-  };
+  const ToggleSwitch = ({ enabled, onChange }: { enabled: boolean; onChange: () => void }) => (
+    <button
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300 ${
+        enabled ? 'bg-gradient-to-r from-blue-500 to-blue-600' : 'bg-gray-300 dark:bg-gray-600'
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-300 shadow-lg ${
+          enabled ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  )
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100">
-      <div className="container mx-auto px-4 py-10">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         {/* Header */}
-        <motion.header
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8 flex items-center gap-4"
-        >
-          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg">
-            <Sun className="w-7 h-7 text-white" />
-          </div>
+        <div className="flex items-center mb-8">
+          <Link href="/" className="mr-4 p-3 rounded-full hover:bg-white/60 dark:hover:bg-gray-700/60 transition-all duration-300 shadow-md bg-white/40 dark:bg-gray-700/40">
+            <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-gray-300" />
+          </Link>
           <div>
-            <h1 className="text-3xl font-extrabold text-gray-900">Settings — make it yours</h1>
-            <p className="text-gray-700">Fun preferences to personalize your AirAware experience.</p>
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 dark:from-gray-200 dark:to-gray-400 bg-clip-text text-transparent">
+              {t.settings.title}
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">Customize your experience</p>
           </div>
-        </motion.header>
+        </div>
 
-        {/* Grid Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Profile + Preferences */}
-          <section className="lg:col-span-2 bg-white rounded-xl p-6 shadow-lg">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Profile</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              <div>
-                <label className="block text-sm text-gray-900 mb-2">Full name</label>
-                <Input
-                  value={settings.name}
-                  onChange={(e: any) => update({ name: e.target.value })}
-                  placeholder="Your full name"
-                />
+        <div className="grid gap-6 md:grid-cols-2">
+          
+          {/* Language Card */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/20 hover:shadow-2xl transition-all duration-300">
+            <div className="flex items-center mb-6">
+              <div className="p-3 rounded-full bg-gradient-to-r from-green-400 to-green-600 shadow-lg">
+                <Globe className="w-6 h-6 text-white" />
               </div>
-              <div>
-                <label className="block text-sm text-gray-900 mb-2">Email</label>
-                <Input
-                  value={settings.email}
-                  onChange={(e: any) => update({ email: e.target.value })}
-                  placeholder="you@example.com"
-                />
+              <div className="ml-4">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{t.settings.language}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t.settings.selectLanguage}</p>
               </div>
             </div>
-
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Preferences</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-6">
-              {/* Language */}
-              <div>
-                <label className="block text-sm text-gray-900 mb-2">Language</label>
-                <select
-                  value={settings.language}
-                  onChange={(e) => update({ language: e.target.value })}
-                  className="w-full p-3 rounded-md border bg-white text-gray-900 shadow-sm"
+            <div className="space-y-3">
+              {languages.map((lang) => (
+                <button
+                  key={lang.code}
+                  onClick={() => setLanguage(lang.code)}
+                  className={`w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all duration-300 ${
+                    language === lang.code
+                      ? 'bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 border-blue-300 dark:border-blue-600 shadow-md'
+                      : 'hover:bg-gray-50 dark:hover:bg-gray-700/50 border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:shadow-sm'
+                  }`}
                 >
-                  <option value="en">English</option>
-                  <option value="ta">Tamil</option>
-                  <option value="hi">Hindi</option>
-                </select>
-              </div>
-
-              {/* Units */}
-              <div>
-                <label className="block text-sm text-gray-900 mb-2">Units</label>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => update({ units: 'metric' })}
-                    className={`py-2 px-3 rounded-md ${
-                      settings.units === 'metric'
-                        ? 'bg-gray-900 text-white'
-                        : 'bg-gray-100 text-gray-900'
-                    }`}
-                  >
-                    Metric
-                  </button>
-                  <button
-                    onClick={() => update({ units: 'imperial' })}
-                    className={`py-2 px-3 rounded-md ${
-                      settings.units === 'imperial'
-                        ? 'bg-gray-900 text-white'
-                        : 'bg-gray-100 text-gray-900'
-                    }`}
-                  >
-                    Imperial
-                  </button>
-                </div>
-              </div>
-
-              {/* Notifications */}
-              <div>
-                <label className="block text-sm text-gray-900 mb-2">Notifications</label>
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-12 h-6 rounded-full p-0.5 cursor-pointer ${
-                      settings.notifications ? 'bg-green-400' : 'bg-gray-300'
-                    }`}
-                    onClick={() => update({ notifications: !settings.notifications })}
-                  >
-                    <div
-                      className={`bg-white w-5 h-5 rounded-full shadow transform ${
-                        settings.notifications ? 'translate-x-6' : 'translate-x-0'
-                      } transition`}
-                    />
+                  <div className="flex items-center">
+                    <span className="text-2xl mr-3">
+                      {lang.code === 'en' ? '🇺🇸' : lang.code === 'ta' ? '🇮🇳' : '🇮🇳'}
+                    </span>
+                    <div className="text-left">
+                      <div className="font-medium text-gray-900 dark:text-gray-100">{lang.nativeName}</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">{lang.name}</div>
+                    </div>
                   </div>
-                  <span className="text-sm text-gray-800">
-                    {settings.notifications ? 'On' : 'Off'}
-                  </span>
-                </div>
+                  {language === lang.code && (
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-r from-blue-500 to-blue-600 flex items-center justify-center shadow-lg">
+                      <Check className="w-4 h-4 text-white" />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Notifications Card */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/20 hover:shadow-2xl transition-all duration-300">
+            <div className="flex items-center mb-6">
+              <div className="p-3 rounded-full bg-gradient-to-r from-orange-400 to-orange-600 shadow-lg">
+                <Bell className="w-6 h-6 text-white" />
+              </div>
+              <div className="ml-4">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{t.settings.notifications}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Manage your alerts</p>
               </div>
             </div>
-
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Appearance</h2>
-            <div className="flex items-center gap-4 mb-6">
-              {/* Accent colors */}
-              <div>
-                <div className="text-sm text-gray-900 mb-2">Accent color</div>
-                <div className="flex gap-2">
-                  {COLORS.map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => update({ accent: c })}
-                      style={{ background: c }}
-                      className={`w-10 h-10 rounded-full shadow-md ring-2 ${
-                        settings.accent === c
-                          ? 'ring-offset-2 ring-white'
-                          : 'ring-offset-0 ring-transparent'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Anonymous sharing */}
-              <div className="ml-auto">
-                <div className="text-sm text-gray-900 mb-2">Share anonymous usage</div>
-                <label className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={settings.shareAnon}
-                    onChange={(e) => update({ shareAnon: e.target.checked })}
-                    className="w-4 h-4"
-                  />
-                  <span className="text-sm text-gray-800">Help improve AirAware</span>
-                </label>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <Button onClick={handleSave} className="bg-blue-600">
-                Save changes
-              </Button>
-              <button
-                onClick={handleReset}
-                className="px-4 py-2 rounded-md bg-gray-100 text-gray-900 flex items-center gap-2"
-              >
-                <RefreshCw className="w-4 h-4" /> Reset
-              </button>
-
-              <div
-                className={`ml-auto self-center text-sm font-medium ${
-                  saved ? 'text-green-600' : 'text-gray-600'
-                }`}
-              >
-                {saved ? 'Saved ✅' : 'Not saved'}
-              </div>
-            </div>
-          </section>
-
-          {/* Right-side preview */}
-          <aside className="bg-white rounded-xl p-6 shadow-lg flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-pink-400 to-amber-400 flex items-center justify-center text-white shadow">
-                <PaintBucket className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-sm text-gray-900 font-semibold">Preview</div>
-                <div className="text-xs text-gray-700">
-                  See a quick preview of your accent color
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="rounded-md p-4 shadow-md"
-              style={{ background: settings.accent, color: '#fff' }}
-            >
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-bold">AirAware</div>
-                  <div className="text-sm">{settings.name || 'Guest'}</div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">{t.settings.enableNotifications}</span>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Get notified about important updates</p>
                 </div>
-                <div className="text-sm">
-                  {settings.units === 'metric' ? '°C' : '°F'}
+                <ToggleSwitch enabled={notifications} onChange={() => setNotifications(!notifications)} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">{t.settings.aqiAlerts}</span>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Air quality warnings</p>
                 </div>
+                <ToggleSwitch enabled={aqiAlerts} onChange={() => setAqiAlerts(!aqiAlerts)} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">{t.settings.dailyReports}</span>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Daily air quality summary</p>
+                </div>
+                <ToggleSwitch enabled={dailyReports} onChange={() => setDailyReports(!dailyReports)} />
               </div>
             </div>
+          </div>
 
-            <div className="mt-2 text-sm text-gray-700">Shortcuts</div>
-            <div className="flex gap-2">
-              <motion.button whileTap={{ scale: 0.97 }} onClick={() => router.push('/')} className="flex-1 py-2 rounded-md bg-white border text-gray-900 shadow-sm">
-                Open dashboard
-              </motion.button>
-              <button className="flex-1 py-2 rounded-md bg-white border text-gray-900 shadow-sm">
-                Manage account
+          {/* Theme Card */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/20 hover:shadow-2xl transition-all duration-300">
+            <div className="flex items-center mb-6">
+              <div className="p-3 rounded-full bg-gradient-to-r from-yellow-400 to-yellow-600 shadow-lg">
+                <Sun className="w-6 h-6 text-white" />
+              </div>
+              <div className="ml-4">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{t.settings.theme}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Choose your preferred appearance</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <button
+                onClick={() => setTheme("light")}
+                className={`p-4 rounded-xl border-2 transition-all duration-300 ${
+                  theme === "light" 
+                    ? 'border-blue-400 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 shadow-md' 
+                    : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                }`}
+              >
+                <Sun className="w-8 h-8 mx-auto mb-2 text-yellow-500" />
+                <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{t.settings.lightMode}</span>
+              </button>
+              <button
+                onClick={() => setTheme("dark")}
+                className={`p-4 rounded-xl border-2 transition-all duration-300 ${
+                  theme === "dark" 
+                    ? 'border-blue-400 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 shadow-md' 
+                    : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                }`}
+              >
+                <Moon className="w-8 h-8 mx-auto mb-2 text-gray-600" />
+                <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{t.settings.darkMode}</span>
+              </button>
+              <button
+                onClick={() => setTheme("auto")}
+                className={`p-4 rounded-xl border-2 transition-all duration-300 ${
+                  theme === "auto" 
+                    ? 'border-blue-400 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 shadow-md' 
+                    : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                }`}
+              >
+                <div className="w-8 h-8 mx-auto mb-2 flex items-center justify-center">
+                  <Sun className="w-4 h-8 text-yellow-500" />
+                  <Moon className="w-4 h-8 text-gray-600" />
+                </div>
+                <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{t.settings.autoMode}</span>
               </button>
             </div>
-          </aside>
+          </div>
+
+          {/* Privacy Card */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/20 hover:shadow-2xl transition-all duration-300">
+            <div className="flex items-center mb-6">
+              <div className="p-3 rounded-full bg-gradient-to-r from-purple-400 to-purple-600 shadow-lg">
+                <Shield className="w-6 h-6 text-white" />
+              </div>
+              <div className="ml-4">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{t.settings.privacy}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Control your data</p>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">{t.settings.locationSharing}</span>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Share location for better results</p>
+                </div>
+                <ToggleSwitch enabled={locationSharing} onChange={() => setLocationSharing(!locationSharing)} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-gray-800 dark:text-gray-200 font-medium">{t.settings.dataCollection}</span>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Help improve our service</p>
+                </div>
+                <ToggleSwitch enabled={dataCollection} onChange={() => setDataCollection(!dataCollection)} />
+              </div>
+            </div>
+          </div>
+
+          {/* About Card */}
+          <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 border border-white/20 dark:border-gray-700/20 hover:shadow-2xl transition-all duration-300 md:col-span-2">
+            <div className="flex items-center mb-6">
+              <div className="p-3 rounded-full bg-gradient-to-r from-indigo-400 to-indigo-600 shadow-lg">
+                <Info className="w-6 h-6 text-white" />
+              </div>
+              <div className="ml-4">
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{t.settings.about}</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Application information</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="flex justify-between items-center p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-600/50">
+                <span className="text-gray-700 dark:text-gray-300 font-medium">{t.settings.version}</span>
+                <span className="font-semibold text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 px-3 py-1 rounded-full shadow-sm">1.0.0</span>
+              </div>
+              <div className="flex justify-between items-center p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-600/50">
+                <span className="text-gray-700 dark:text-gray-300 font-medium">{t.settings.support}</span>
+                <a href="#" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full text-sm font-medium transition-colors shadow-sm">
+                  Contact
+                </a>
+              </div>
+              <div className="flex justify-between items-center p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-600/50">
+                <span className="text-gray-700 dark:text-gray-300 font-medium">{t.settings.feedback}</span>
+                <Link href="/feedback" className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-full text-sm font-medium transition-colors shadow-sm">
+                  Send
+                </Link>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
-  );
+  )
 }

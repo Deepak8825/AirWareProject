@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Sun, Cloud, CloudRain, CloudDrizzle, Wind } from "lucide-react";
 import Link from "next/link";
 import dynamic from 'next/dynamic';
+import { useLanguage } from "@/contexts/LanguageContext";
+
+import LocationWidget from "@/components/LocationWidget";
+import { LocationData } from "@/lib/useGeolocation";
 const IndiaMap = dynamic(() => import('@/components/ui/map'), {
   ssr: false,
   loading: () => (
@@ -37,21 +41,35 @@ interface Forecast {
 }
 
 const Home = () => {
+  const { t } = useLanguage();
   const [aqiData, setAqiData] = useState<AqiData | null>(null);
   const [forecast, setForecast] = useState<Forecast[]>([]);
   const [location, setLocation] = useState("New York");
+  const [userLocation, setUserLocation] = useState<LocationData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Handle location updates from LocationWidget
+  const handleLocationUpdate = (locationData: LocationData) => {
+    setUserLocation(locationData);
+    setLocation(`${locationData.city}, ${locationData.country}`);
+  };
 
   // Simulate API data fetch
   useEffect(() => {
     const fetchAqiData = async () => {
       try {
-        // Replace with your real backend API endpoint
-        const res = await fetch("http://localhost:8000/api/aqi?location=" + encodeURIComponent(location));
+        let apiUrl = "http://localhost:8001/api/aqi?location=" + encodeURIComponent(location);
+        
+        // If we have user coordinates, use them for more accurate data
+        if (userLocation) {
+          apiUrl = `http://localhost:8001/api/aqi?lat=${userLocation.latitude}&lng=${userLocation.longitude}`;
+        }
+        
+        const res = await fetch(apiUrl);
         if (!res.ok) throw new Error("API error");
         const data = await res.json();
         setAqiData({
-          location: data.location,
+          location: userLocation ? `${userLocation.city}, ${userLocation.country}` : data.location,
           aqi: data.aqi,
           pm25: data.pm25,
           pm10: data.pm10,
@@ -65,7 +83,7 @@ const Home = () => {
       } catch (err) {
         // fallback to mock data if API fails
         const mockAqiData: AqiData = {
-          location: "New York",
+          location: userLocation ? `${userLocation.city}, ${userLocation.country}` : "New York",
           aqi: 42,
           pm25: 12.3,
           pm10: 23.1,
@@ -90,16 +108,16 @@ const Home = () => {
     };
     fetchAqiData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location]);
+  }, [location, userLocation]);
 
   // Get AQI category and color
   const getAqiCategory = (aqi: number) => {
-    if (aqi <= 50) return { label: "Good", color: "bg-green-500" };
-    if (aqi <= 100) return { label: "Moderate", color: "bg-yellow-500" };
-    if (aqi <= 150) return { label: "Unhealthy for Sensitive Groups", color: "bg-orange-500" };
-    if (aqi <= 200) return { label: "Unhealthy", color: "bg-red-500" };
-    if (aqi <= 300) return { label: "Very Unhealthy", color: "bg-purple-500" };
-    return { label: "Hazardous", color: "bg-maroon-500" };
+    if (aqi <= 50) return { label: t.aqi.good, color: "bg-green-500" };
+    if (aqi <= 100) return { label: t.aqi.moderate, color: "bg-yellow-500" };
+    if (aqi <= 150) return { label: t.aqi.unhealthyForSensitive, color: "bg-orange-500" };
+    if (aqi <= 200) return { label: t.aqi.unhealthy, color: "bg-red-500" };
+    if (aqi <= 300) return { label: t.aqi.veryUnhealthy, color: "bg-purple-500" };
+    return { label: t.aqi.hazardous, color: "bg-maroon-500" };
   };
 
   // Get weather icon
@@ -120,30 +138,31 @@ const Home = () => {
 
   // Get health recommendation based on AQI
   const getHealthRecommendation = (aqi: number) => {
-    if (aqi <= 50) return "Air quality is good. Enjoy outdoor activities!";
-    if (aqi <= 100) return "Air quality is acceptable. Unusually sensitive people should consider reducing prolonged outdoor exertion.";
-    if (aqi <= 150) return "Sensitive groups should reduce prolonged outdoor exertion.";
-    if (aqi <= 200) return "Everyone may begin to experience health effects. Sensitive groups should avoid prolonged outdoor exertion.";
-    return "Health warnings of emergency conditions. Everyone should avoid all outdoor exertion.";
+    if (aqi <= 50) return t.aqi.categories.good;
+    if (aqi <= 100) return t.aqi.categories.moderate;
+    if (aqi <= 150) return t.aqi.categories.unhealthyForSensitive;
+    if (aqi <= 200) return t.aqi.categories.unhealthy;
+    if (aqi <= 300) return t.aqi.categories.veryUnhealthy;
+    return t.aqi.categories.hazardous;
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100">
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 dark:from-gray-900 dark:to-gray-800">
         <div className="text-center">
           <div className="w-16 h-16 border-t-4 border-blue-500 border-solid rounded-full animate-spin"></div>
-          <p className="mt-4 text-lg text-gray-700">Loading air quality data...</p>
+          <p className="mt-4 text-lg text-gray-700">{t.common.loading}</p>
         </div>
       </div>
     );
   }
 
-  if (!aqiData) return <div>Error loading data</div>;
+  if (!aqiData) return <div>{t.common.error}</div>;
 
   const aqiCategory = getAqiCategory(aqiData.aqi);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-cyan-100 dark:from-gray-900 dark:to-gray-800">
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-sm shadow-sm">
         <div className="container mx-auto px-4 py-3 flex justify-between items-center">
@@ -151,15 +170,15 @@ const Home = () => {
             <div className="bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center">
               <Wind className="text-white" />
             </div>
-            <Link href="/" className="text-2xl font-bold text-gray-800 hover:text-blue-600">AirAware</Link>
+            <Link href="/" className="text-2xl font-bold text-gray-800 hover:text-blue-600">{t.home.title}</Link>
           </div>
           <nav className="flex space-x-6">
-            <Link href="/" className="text-gray-600 hover:text-blue-600 font-medium">Dashboard</Link>
-            <Link href="/forecast" className="text-gray-600 hover:text-blue-600 font-medium">Forecast</Link>
-            <Link href="/health-tips" className="text-gray-600 hover:text-blue-600 font-medium">Health Tips</Link>
-            <Link href="/settings" className="text-gray-600 hover:text-blue-600 font-medium">Settings</Link>
-            <Link href="/auth/login" className="text-gray-600 hover:text-blue-600 font-medium">Login</Link>
-            <Link href="/auth/register" className="text-gray-600 hover:text-blue-600 font-medium">Register</Link>
+            <Link href="/" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.home}</Link>
+            <Link href="/forecast" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.forecast}</Link>
+            <Link href="/health-tips" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.healthTips}</Link>
+            <Link href="/settings" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.settings}</Link>
+            <Link href="/auth/login" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.login}</Link>
+            <Link href="/auth/register" className="text-gray-600 hover:text-blue-600 font-medium">{t.nav.register}</Link>
           </nav>
         </div>
       </header>
@@ -178,7 +197,7 @@ const Home = () => {
             transition={{ duration: 0.7 }}
             className="text-4xl md:text-5xl font-extrabold mb-4 text-blue-700 drop-shadow-lg"
           >
-            Welcome to <span className="text-cyan-600">AirAware</span>
+            {t.home.title}
           </motion.h2>
           <motion.p
             initial={{ opacity: 0, y: 30 }}
@@ -186,41 +205,41 @@ const Home = () => {
             transition={{ delay: 0.2, duration: 0.7 }}
             className="text-lg md:text-xl text-gray-700 mb-8"
           >
-            Your one-stop dashboard for <span className="font-semibold text-blue-600">real-time air quality</span>, <span className="font-semibold text-cyan-600">weather</span>, and <span className="font-semibold text-green-600">health recommendations</span>.
+            {t.home.subtitle}
           </motion.p>
           <div className="flex flex-col md:flex-row justify-center gap-6 mb-8">
-            <Link href="/" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-blue-300">Go to Dashboard</Link>
-            <Link href="/forecast" className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-cyan-300">View Forecast</Link>
-            <Link href="/health-tips" className="bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-green-300">Health Tips</Link>
-            <Link href="/settings" className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-gray-300">Settings</Link>
+            <Link href="/" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-blue-300">{t.nav.goToDashboard}</Link>
+            <Link href="/forecast" className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-cyan-300">{t.nav.viewForecast}</Link>
+            <Link href="/health-tips" className="bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-green-300">{t.nav.healthTips}</Link>
+            <Link href="/settings" className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1 hover:scale-105 focus:ring-4 focus:ring-gray-300">{t.nav.settings}</Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
             <motion.div whileHover={{ scale: 1.05 }} className="bg-white/90 rounded-xl shadow-xl p-6 border-t-4 border-blue-500 transition-all">
-              <h3 className="text-xl font-bold mb-2 text-blue-700 flex items-center justify-center gap-2"><Wind className="inline w-6 h-6 text-blue-400" /> Live Air Quality</h3>
-              <p className="text-gray-700">Get up-to-date AQI and pollutant levels for your city.</p>
+              <h3 className="text-xl font-bold mb-2 text-blue-700 flex items-center justify-center gap-2"><Wind className="inline w-6 h-6 text-blue-400" /> {t.home.liveAirQuality}</h3>
+              <p className="text-gray-700">{t.home.liveAirQualityDesc}</p>
             </motion.div>
             <motion.div whileHover={{ scale: 1.05 }} className="bg-white/90 rounded-xl shadow-xl p-6 border-t-4 border-cyan-500 transition-all">
-              <h3 className="text-xl font-bold mb-2 text-cyan-700 flex items-center justify-center gap-2"><Cloud className="inline w-6 h-6 text-cyan-400" /> Weather & Forecast</h3>
-              <p className="text-gray-700">See current weather and a 5-day forecast with AQI trends.</p>
+              <h3 className="text-xl font-bold mb-2 text-cyan-700 flex items-center justify-center gap-2"><Cloud className="inline w-6 h-6 text-cyan-400" /> {t.home.forecasting}</h3>
+              <p className="text-gray-700">{t.home.forecastingDesc}</p>
             </motion.div>
             <motion.div whileHover={{ scale: 1.05 }} className="bg-white/90 rounded-xl shadow-xl p-6 border-t-4 border-green-500 transition-all">
-              <h3 className="text-xl font-bold mb-2 text-green-700 flex items-center justify-center gap-2"><Sun className="inline w-6 h-6 text-green-400" /> Health Recommendations</h3>
-              <p className="text-gray-700">Personalized tips to stay safe and healthy outdoors.</p>
+              <h3 className="text-xl font-bold mb-2 text-green-700 flex items-center justify-center gap-2"><Sun className="inline w-6 h-6 text-green-400" /> {t.home.healthTips}</h3>
+              <p className="text-gray-700">{t.home.healthTipsDesc}</p>
             </motion.div>
           </div>
           {/* Animated stats */}
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.7 }} className="bg-gradient-to-r from-blue-100 to-blue-200 rounded-xl p-6 shadow flex flex-col items-center">
               <span className="text-3xl font-bold text-blue-700 mb-2">100+</span>
-              <span className="text-gray-700">Cities Monitored</span>
+              <span className="text-gray-700">{t.home.citiesMonitored}</span>
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }} className="bg-gradient-to-r from-cyan-100 to-cyan-200 rounded-xl p-6 shadow flex flex-col items-center">
               <span className="text-3xl font-bold text-cyan-700 mb-2">24/7</span>
-              <span className="text-gray-700">Live Data Updates</span>
+              <span className="text-gray-700">{t.home.liveDataUpdates}</span>
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.7 }} className="bg-gradient-to-r from-green-100 to-green-200 rounded-xl p-6 shadow flex flex-col items-center">
               <span className="text-3xl font-bold text-green-700 mb-2">99.9%</span>
-              <span className="text-gray-700">Uptime Guarantee</span>
+              <span className="text-gray-700">{t.home.uptimeGuarantee}</span>
             </motion.div>
           </div>
         </motion.div>
@@ -241,11 +260,20 @@ const Home = () => {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
+        {/* Location Access Widget */}
+        <div className="mb-8">
+          <LocationWidget 
+            onLocationUpdate={handleLocationUpdate}
+            showFullCard={true}
+            className="w-full"
+          />
+        </div>
+
         {/* Location Search */}
         <div className="mb-8 flex">
           <Input 
             type="text" 
-            placeholder="Search location..." 
+            placeholder={t.home.searchLocation} 
             value={location}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLocation(e.target.value)}
             className="flex-grow mr-4 py-6 text-lg"
@@ -265,8 +293,8 @@ const Home = () => {
           <Card className="bg-white/90 backdrop-blur-md">
             <CardHeader>
               <div className="flex justify-between items-center">
-                <CardTitle className="text-2xl">Current Air Quality</CardTitle>
-                <span className="text-gray-500">Updated: {aqiData.lastUpdated}</span>
+                <CardTitle className="text-2xl">{t.home.currentAQI}</CardTitle>
+                <span className="text-gray-500">{t.home.lastUpdated}: {aqiData.lastUpdated}</span>
               </div>
             </CardHeader>
             <CardContent>
@@ -338,7 +366,7 @@ const Home = () => {
         >
           <Card className="bg-white/90 backdrop-blur-md">
             <CardHeader>
-              <CardTitle className="text-xl">Health Recommendation</CardTitle>
+              <CardTitle className="text-xl">{t.home.healthRecommendations}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-lg">{getHealthRecommendation(aqiData.aqi)}</p>
@@ -355,7 +383,7 @@ const Home = () => {
         >
           <Card className="bg-white/90 backdrop-blur-md">
             <CardHeader>
-              <CardTitle className="text-xl">India Air Quality Map</CardTitle>
+              <CardTitle className="text-xl">{t.home.indiaAirQualityMap}</CardTitle>
             </CardHeader>
             <CardContent>
               <IndiaMap />
@@ -371,7 +399,7 @@ const Home = () => {
         >
           <Card className="bg-white/90 backdrop-blur-md">
             <CardHeader>
-              <CardTitle className="text-xl">5-Day Forecast</CardTitle>
+              <CardTitle className="text-xl">{t.home.forecast5Day}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -407,6 +435,7 @@ const Home = () => {
           <p className="mt-2">© {new Date().getFullYear()} AirAware. All rights reserved.</p>
         </div>
       </footer>
+      
     </div>
   );
 };

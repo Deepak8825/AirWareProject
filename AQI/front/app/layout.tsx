@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./fonts.css";
+import ChatWidget from "@/components/ChatWidget";
+import { LanguageProvider } from "@/contexts/LanguageContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+
 
 export const metadata: Metadata = {
   title: "Create Next App",
@@ -13,10 +17,33 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-<body className="antialiased">
-  {children}
-</body>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+            (function() {
+              try {
+                var theme = localStorage.getItem('airware-theme');
+                if (theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                  document.documentElement.classList.add('dark');
+                } else {
+                  document.documentElement.classList.remove('dark');
+                }
+              } catch (e) {}
+            })();
+            `,
+          }}
+        />
+      </head>
+      <body className="antialiased transition-colors duration-300">
+        <ThemeProvider>
+          <LanguageProvider>
+            {children}
+            <ChatWidget />
+          </LanguageProvider>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

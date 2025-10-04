@@ -30,11 +30,19 @@ const IndiaMap = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // In a real app, replace with your backend API endpoint
-        const res = await fetch("http://localhost:8000/api/aqi/india");
-        const data = await res.json();
-        setAqiData(data);
+        // Try to fetch from AQI backend service (port 8001)
+        const res = await fetch("http://localhost:8001/api/aqi/india");
+        if (res.ok) {
+          const data = await res.json();
+          // Ensure data is an array
+          if (Array.isArray(data)) {
+            setAqiData(data);
+            return;
+          }
+        }
+        throw new Error('API response is not valid');
       } catch (err) {
+        console.log('Using fallback mock data:', err);
         // Fallback to mock data with top 10 most polluted cities in India
         const mockData: AirQualityPoint[] = [
           {
@@ -159,7 +167,7 @@ const IndiaMap = () => {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           {...({ attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } as any)}
         />
-        {aqiData.map((point, index) => (
+        {Array.isArray(aqiData) && aqiData.map((point, index) => (
           <CircleMarker
             key={index}
             {...({ 
